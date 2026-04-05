@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulation de la Pile de Daniell — Préparation Examen National</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#0a0e27;color:#e0e0e0;overflow:hidden;height:100vh;width:100vw}
+#app{display:flex;height:100vh;width:100vw}
+#scene-container{flex:1;position:relative}
+canvas{display:block}
+#ui-panel{width:420px;background:linear-gradient(180deg,#111640,#0d1030);border-left:2px solid #2a3a8a;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.panel-title{text-align:center;font-size:1.35em;font-weight:700;color:#7eb8ff;border-bottom:2px solid #2a3a8a;padding-bottom:10px;margin-bottom:4px;letter-spacing:0.5px}
+.section{background:rgba(20,30,80,0.5);border:1px solid #2a3a8a;border-radius:10px;padding:14px}
+.section h3{color:#5ea8ff;font-size:0.95em;margin-bottom:10px;border-bottom:1px solid rgba(90,140,255,0.3);padding-bottom:6px}
+.slider-group{margin-bottom:12px}
+.slider-group label{display:flex;justify-content:space-between;font-size:0.85em;margin-bottom:4px;color:#b0c4ff}
+.slider-group input[type=range]{width:100%;accent-color:#5ea8ff;cursor:pointer}
+.voltmeter{background:radial-gradient(ellipse at center,#1a1a2e,#0f0f23);border:3px solid #c9a600;border-radius:16px;padding:20px;text-align:center;position:relative;box-shadow:0 0 20px rgba(200,170,0,0.2)}
+.voltmeter .label{font-size:0.8em;color:#c9a600;letter-spacing:2px;margin-bottom:6px}
+.voltmeter .value{font-size:2.4em;font-weight:700;color:#ffd700;font-family:'Courier New',monospace;text-shadow:0 0 15px rgba(255,215,0,0.5)}
+.voltmeter .unit{font-size:0.9em;color:#c9a600;margin-top:2px}
+.btn{padding:12px 20px;border:none;border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;transition:all 0.3s;width:100%;letter-spacing:0.5px}
+.btn-start{background:linear-gradient(135deg,#1b8a2e,#0d6e1f);color:#fff;box-shadow:0 4px 15px rgba(27,138,46,0.3)}
+.btn-start:hover{background:linear-gradient(135deg,#22a838,#15862a);transform:translateY(-1px)}
+.btn-stop{background:linear-gradient(135deg,#b81c1c,#8a1515);color:#fff;box-shadow:0 4px 15px rgba(184,28,28,0.3)}
+.btn-stop:hover{background:linear-gradient(135deg,#d42a2a,#a01e1e);transform:translateY(-1px)}
+.btn-reset{background:linear-gradient(135deg,#2a4494,#1a3070);color:#e0e8ff;box-shadow:0 4px 15px rgba(42,68,148,0.3)}
+.btn-reset:hover{background:linear-gradient(135deg,#3558b8,#2444a0);transform:translateY(-1px)}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+.data-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.data-item{background:rgba(10,20,60,0.6);border:1px solid rgba(90,140,255,0.2);border-radius:8px;padding:10px;text-align:center}
+.data-item .dlabel{font-size:0.72em;color:#8aa4d4;margin-bottom:3px}
+.data-item .dvalue{font-size:1.05em;font-weight:600;color:#b8d4ff;font-family:'Courier New',monospace}
+.equations{background:rgba(10,20,50,0.7);border:1px solid rgba(90,140,255,0.2);border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:0.82em;line-height:1.8;color:#a0c0ff}
+.equations .eq-title{color:#5ea8ff;font-weight:700;margin-bottom:4px;font-family:'Segoe UI',sans-serif}
+.legend{font-size:0.78em;line-height:1.7}
+.legend .arrow-e{color:#ffdd44}
+.legend .arrow-anion{color:#ff6b6b}
+.legend .arrow-cation{color:#6bffb8}
+.status-bar{text-align:center;padding:8px;border-radius:8px;font-size:0.85em;font-weight:600}
+.status-running{background:rgba(27,138,46,0.2);border:1px solid #1b8a2e;color:#4dff6a}
+.status-stopped{background:rgba(100,100,130,0.2);border:1px solid #555;color:#aaa}
+.status-equilibrium{background:rgba(200,170,0,0.2);border:1px solid #c9a600;color:#ffd700}
+#labels-overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.label-3d{position:absolute;color:#fff;font-size:13px;font-weight:700;text-shadow:0 0 8px rgba(0,0,0,0.9);white-space:nowrap;transform:translate(-50%,-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="scene-container">
+<div id="labels-overlay"></div>
+</div>
+<div id="ui-panel">
+<div class="panel-title">⚗ Pile de Daniell — Simulateur</div>
+
+<div class="section">
+<h3>Concentrations initiales</h3>
+<div class="slider-group">
+<label><span>[Zn²⁺]₀</span><span id="zn-val">1,00 mol/L</span></label>
+<input type="range" id="zn-slider" min="0.01" max="2.0" step="0.01" value="1.0">
+</div>
+<div class="slider-group">
+<label><span>[Cu²⁺]₀</span><span id="cu-val">1,00 mol/L</span></label>
+<input type="range" id="cu-slider" min="0.01" max="2.0" step="0.01" value="1.0">
+</div>
+<div class="slider-group">
+<label><span>Courant I</span><span id="i-val">0,50 A</span></label>
+<input type="range" id="i-slider" min="0.01" max="2.0" step="0.01" value="0.5">
+</div>
+<div class="slider-group">
+<label><span>Volume V (chaque compartiment)</span><span id="v-val">200 mL</span></label>
+<input type="range" id="v-slider" min="50" max="1000" step="10" value="200">
+</div>
+</div>
+
+<div class="voltmeter">
+<div class="label">VOLTMÈTRE — F.E.M.</div>
+<div class="value" id="emf-display">1,100</div>
+<div class="unit">Volts (V)</div>
+</div>
+
+<div class="btn-row">
+<button class="btn btn-start" id="btn-start">▶ Démarrer</button>
+<button class="btn btn-stop" id="btn-stop" disabled>■ Arrêter</button>
+</div>
+<button class="btn btn-reset" id="btn-reset">↺ Réinitialiser</button>
+
+<div id="status-bar" class="status-bar status-stopped">Simulation arrêtée</div>
+
+<div class="section">
+<h3>Données en temps réel</h3>
+<div class="data-grid">
+<div class="data-item"><div class="dlabel">[Zn²⁺] (mol/L)</div><div class="dvalue" id="d-zn">1,000</div></div>
+<div class="data-item"><div class="dlabel">[Cu²⁺] (mol/L)</div><div class="dvalue" id="d-cu">1,000</div></div>
+<div class="data-item"><div class="dlabel">Δm(Zn) (g)</div><div class="dvalue" id="d-mzn">0,000</div></div>
+<div class="data-item"><div class="dlabel">Δm(Cu) (g)</div><div class="dvalue" id="d-mcu">0,000</div></div>
+<div class="data-item"><div class="dlabel">Temps écoulé</div><div class="dvalue" id="d-time">0 s</div></div>
+<div class="data-item"><div class="dlabel">Taux d'avancement</div><div class="dvalue" id="d-tau">0,00 %</div></div>
+<div class="data-item"><div class="dlabel">Q<sub>r</sub></div><div class="dvalue" id="d-qr">1,000</div></div>
+<div class="data-item"><div class="dlabel">E<sub>pile</sub> (V)</div><div class="dvalue" id="d-epile">1,100</div></div>
+</div>
+</div>
+
+<div class="section">
+<h3>Équations — Programme national</h3>
+<div class="equations">
+<div class="eq-title">Demi-réactions :</div>
+Anode (−) : Zn(s) → Zn²⁺(aq) + 2e⁻<br>
+Cathode (+) : Cu²⁺(aq) + 2e⁻ → Cu(s)<br><br>
+<div class="eq-title">Bilan :</div>
+Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)<br><br>
+<div class="eq-title">Équation de Nernst (T = 25 °C, n = 2) :</div>
+E = E° − (0,0592/2) × log₁₀([Zn²⁺]/[Cu²⁺])<br>
+E° = 1,10 V<br><br>
+<div class="eq-title">Loi de Faraday :</div>
+Δm = (M × I × Δt) / (n × F)<br>
+F = 96 485 C/mol
+</div>
+</div>
+
+<div class="section">
+<h3>Légende — Porteurs de charges</h3>
+<div class="legend">
+<span class="arrow-e">● Électrons (e⁻)</span> : circulent dans le fil conducteur de l'anode Zn (−) vers la cathode Cu (+).<br><br>
+<span class="arrow-anion">● Anions (SO₄²⁻)</span> : migrent dans le pont salin vers le compartiment anodique (Zn²⁺) pour maintenir l'électroneutralité.<br><br>
+<span class="arrow-cation">● Cations (K⁺)</span> : migrent dans le pont salin vers le compartiment cathodique (Cu²⁺) pour maintenir l'électroneutralité.
+</div>
+</div>
+</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== CONSTANTS =====
+const F = 96485;
+const E_STD = 1.10;
+const M_Zn = 65.38;
+const M_Cu = 63.55;
+const n_e = 2;
+const SIM_SPEED = 50; // seconds of real time per animation frame tick
+
+// ===== STATE =====
+let state = {
+  znConc0: 1.0, cuConc0: 1.0,
+  znConc: 1.0, cuConc: 1.0,
+  current: 0.5, volume: 0.2, // liters
+  running: false, equilibrium: false,
+  elapsedTime: 0,
+  deltaMassZn: 0, deltaMassCu: 0,
+};
+
+// ===== DOM =====
+const znSlider = document.getElementById('zn-slider');
+const cuSlider = document.getElementById('cu-slider');
+const iSlider = document.getElementById('i-slider');
+const vSlider = document.getElementById('v-slider');
+const znVal = document.getElementById('zn-val');
+const cuVal = document.getElementById('cu-val');
+const iVal = document.getElementById('i-val');
+const vVal = document.getElementById('v-val');
+const emfDisplay = document.getElementById('emf-display');
+const btnStart = document.getElementById('btn-start');
+const btnStop = document.getElementById('btn-stop');
+const btnReset = document.getElementById('btn-reset');
+const statusBar = document.getElementById('status-bar');
+
+function fmt(v, d=3) { return v.toFixed(d).replace('.', ','); }
+function fmtInt(v) { return String(v).replace('.', ','); }
+
+function calcEMF(znC, cuC) {
+  if (cuC <= 1e-10) return 0;
+  const Q = znC / cuC;
+  const e = E_STD - (0.0592 / n_e) * Math.log10(Q);
+  return Math.max(0, e);
+}
+
+function updateSliderDisplays() {
+  znVal.textContent = fmt(parseFloat(znSlider.value), 2) + ' mol/L';
+  cuVal.textContent = fmt(parseFloat(cuSlider.value), 2) + ' mol/L';
+  iVal.textContent = fmt(parseFloat(iSlider.value), 2) + ' A';
+  vVal.textContent = parseInt(vSlider.value) + ' mL';
+}
+
+function updateDataDisplay() {
+  const emf = calcEMF(state.znConc, state.cuConc);
+  emfDisplay.textContent = fmt(emf, 3);
+  document.getElementById('d-zn').textContent = fmt(state.znConc, 3);
+  document.getElementById('d-cu').textContent = fmt(state.cuConc, 3);
+  document.getElementById('d-mzn').textContent = fmt(state.deltaMassZn, 3);
+  document.getElementById('d-mcu').textContent = fmt(state.deltaMassCu, 3);
+  document.getElementById('d-time').textContent = Math.floor(state.elapsedTime) + ' s';
+  document.getElementById('d-epile').textContent = fmt(emf, 3);
+  const Qr = state.cuConc > 1e-10 ? state.znConc / state.cuConc : Infinity;
+  document.getElementById('d-qr').textContent = Qr === Infinity ? '∞' : (Qr > 1e6 ? Qr.toExponential(2).replace('.', ',') : fmt(Qr, 3));
+  // advancement ratio: based on Cu2+ consumed
+  const maxAdvance = state.cuConc0;
+  const advance = state.cuConc0 - state.cuConc;
+  const tau = maxAdvance > 0 ? (advance / maxAdvance) * 100 : 0;
+  document.getElementById('d-tau').textContent = fmt(Math.min(tau, 100), 2) + ' %';
+}
+
+// ===== SLIDER EVENTS =====
+[znSlider, cuSlider, iSlider, vSlider].forEach(s => {
+  s.addEventListener('input', () => {
+    updateSliderDisplays();
+    if (!state.running) {
+      state.znConc0 = parseFloat(znSlider.value);
+      state.cuConc0 = parseFloat(cuSlider.value);
+      state.znConc = state.znConc0;
+      state.cuConc = state.cuConc0;
+      state.current = parseFloat(iSlider.value);
+      state.volume = parseInt(vSlider.value) / 1000;
+      state.elapsedTime = 0;
+      state.deltaMassZn = 0;
+      state.deltaMassCu = 0;
+      state.equilibrium = false;
+      updateDataDisplay();
+    }
+  });
+});
+
+// ===== BUTTONS =====
+btnStart.addEventListener('click', () => {
+  if (state.equilibrium) return;
+  state.znConc0 = parseFloat(znSlider.value);
+  state.cuConc0 = parseFloat(cuSlider.value);
+  if (!state.running && state.elapsedTime === 0) {
+    state.znConc = state.znConc0;
+    state.cuConc = state.cuConc0;
+  }
+  state.current = parseFloat(iSlider.value);
+  state.volume = parseInt(vSlider.value) / 1000;
+  state.running = true;
+  btnStart.disabled = true;
+  btnStop.disabled = false;
+  znSlider.disabled = true; cuSlider.disabled = true;
+  statusBar.textContent = 'Simulation en cours…';
+  statusBar.className = 'status-bar status-running';
+});
+
+btnStop.addEventListener('click', () => {
+  state.running = false;
+  btnStart.disabled = false;
+  btnStop.disabled = true;
+  statusBar.textContent = 'Simulation en pause';
+  statusBar.className = 'status-bar status-stopped';
+});
+
+btnReset.addEventListener('click', () => {
+  state.running = false;
+  state.equilibrium = false;
+  state.elapsedTime = 0;
+  state.deltaMassZn = 0;
+  state.deltaMassCu = 0;
+  state.znConc0 = parseFloat(znSlider.value);
+  state.cuConc0 = parseFloat(cuSlider.value);
+  state.znConc = state.znConc0;
+  state.cuConc = state.cuConc0;
+  state.current = parseFloat(iSlider.value);
+  state.volume = parseInt(vSlider.value) / 1000;
+  btnStart.disabled = false;
+  btnStop.disabled = true;
+  znSlider.disabled = false; cuSlider.disabled = false;
+  statusBar.textContent = 'Simulation réinitialisée';
+  statusBar.className = 'status-bar status-stopped';
+  updateDataDisplay();
+});
+
+// ===== THREE.JS SCENE =====
+const container = document.getElementById('scene-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080c22);
+
+const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+camera.position.set(0, 5, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 1.5, 0);
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0x404070, 1.2);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+dirLight.position.set(5, 10, 5);
+dirLight.castShadow = true;
+scene.add(dirLight);
+const pointLight = new THREE.PointLight(0x5588ff, 0.8, 20);
+pointLight.position.set(0, 6, 3);
+scene.add(pointLight);
+
+// Table
+const tableGeo = new THREE.BoxGeometry(14, 0.3, 6);
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x2a1f14, roughness: 0.8 });
+const table = new THREE.Mesh(tableGeo, tableMat);
+table.position.y = -0.15;
+table.receiveShadow = true;
+scene.add(table);
+
+// ===== BEAKER HELPER =====
+function createBeaker(x) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, 0);
+
+  // Glass walls (open top cylinder)
+  const glassGeo = new THREE.CylinderGeometry(1.5, 1.3, 3.5, 32, 1, true);
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd4e8ff, transparent: true, opacity: 0.18,
+    roughness: 0.05, metalness: 0.0, side: THREE.DoubleSide,
+    transmission: 0.6,
+  });
+  const glass = new THREE.Mesh(glassGeo, glassMat);
+  glass.position.y = 1.75;
+  group.add(glass);
+
+  // Bottom
+  const bottomGeo = new THREE.CylinderGeometry(1.3, 1.3, 0.08, 32);
+  const bottom = new THREE.Mesh(bottomGeo, glassMat.clone());
+  bottom.position.y = 0.04;
+  group.add(bottom);
+
+  // Liquid
+  const liquidGeo = new THREE.CylinderGeometry(1.45, 1.25, 2.8, 32);
+  const liquidMat = new THREE.MeshPhysicalMaterial({
+    transparent: true, opacity: 0.55,
+    roughness: 0.1, metalness: 0.0,
+  });
+  const liquid = new THREE.Mesh(liquidGeo, liquidMat);
+  liquid.position.y = 1.5;
+  group.add(liquid);
+
+  scene.add(group);
+  return { group, liquid, liquidMat };
+}
+
+const beakerZn = createBeaker(-3.2);
+const beakerCu = createBeaker(3.2);
+
+// Color liquids
+beakerZn.liquidMat.color = new THREE.Color(0xd0d8e8);
+beakerCu.liquidMat.color = new THREE.Color(0x1a6bcc);
+
+// ===== ELECTRODES =====
+function createElectrode(x, color, width) {
+  const geo = new THREE.BoxGeometry(width, 3.0, 0.2);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.8 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, 2.0, 0);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+const znElectrode = createElectrode(-3.2, 0x8a8a9a, 0.6);
+const cuElectrode = createElectrode(3.2, 0xd4722a, 0.6);
+
+// Electrode labels will be in the overlay
+
+// ===== WIRE =====
+const wirePath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-3.2, 3.5, 0),
+  new THREE.Vector3(-3.2, 5.0, 0),
+  new THREE.Vector3(-1.5, 5.8, 0),
+  new THREE.Vector3(0, 6.0, 0),
+  new THREE.Vector3(1.5, 5.8, 0),
+  new THREE.Vector3(3.2, 5.0, 0),
+  new THREE.Vector3(3.2, 3.5, 0),
+]);
+const wireGeo = new THREE.TubeGeometry(wirePath, 64, 0.06, 8, false);
+const wireMat = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.5, metalness: 0.9 });
+const wire = new THREE.Mesh(wireGeo, wireMat);
+scene.add(wire);
+
+// ===== VOLTMETER 3D =====
+const vmGroup = new THREE.Group();
+const vmBody = new THREE.Mesh(
+  new THREE.BoxGeometry(1.4, 0.9, 0.4),
+  new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.3, metalness: 0.5 })
+);
+vmGroup.add(vmBody);
+const vmScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.0, 0.5),
+  new THREE.MeshBasicMaterial({ color: 0x112211 })
+);
+vmScreen.position.z = 0.21;
+vmGroup.add(vmScreen);
+vmGroup.position.set(0, 5.9, 0.5);
+scene.add(vmGroup);
+
+// ===== SALT BRIDGE =====
+const bridgePath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-2.0, 3.2, 0),
+  new THREE.Vector3(-1.2, 4.2, 0),
+  new THREE.Vector3(0, 4.5, 0),
+  new THREE.Vector3(1.2, 4.2, 0),
+  new THREE.Vector3(2.0, 3.2, 0),
+]);
+const bridgeGeo = new THREE.TubeGeometry(bridgePath, 40, 0.18, 12, false);
+const bridgeMat = new THREE.MeshPhysicalMaterial({
+  color: 0xeeeecc, transparent: true, opacity: 0.6,
+  roughness: 0.2, side: THREE.DoubleSide
+});
+const bridge = new THREE.Mesh(bridgeGeo, bridgeMat);
+scene.add(bridge);
+
+// ===== ELECTRON PARTICLES (on wire) =====
+const electronCount = 30;
+const electrons = [];
+const electronGeo = new THREE.SphereGeometry(0.08, 8, 8);
+const electronMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
+for (let i = 0; i < electronCount; i++) {
+  const mesh = new THREE.Mesh(electronGeo, electronMat);
+  mesh.userData.t = i / electronCount;
+  scene.add(mesh);
+  electrons.push(mesh);
+}
+
+// ===== SALT BRIDGE ION PARTICLES =====
+const ionCount = 12;
+const anions = []; // SO4^2- toward Zn side (t: 1 -> 0)
+const cations = []; // K+ toward Cu side (t: 0 -> 1)
+const anionMat = new THREE.MeshBasicMaterial({ color: 0xff5555 });
+const cationMat = new THREE.MeshBasicMaterial({ color: 0x55ffaa });
+const ionGeo = new THREE.SphereGeometry(0.07, 8, 8);
+
+for (let i = 0; i < ionCount; i++) {
+  const aMesh = new THREE.Mesh(ionGeo, anionMat);
+  aMesh.userData.t = i / ionCount;
+  aMesh.position.z = 0.25;
+  scene.add(aMesh);
+  anions.push(aMesh);
+
+  const cMesh = new THREE.Mesh(ionGeo, cationMat);
+  cMesh.userData.t = i / ionCount;
+  cMesh.position.z = -0.25;
+  scene.add(cMesh);
+  cations.push(cMesh);
+}
+
+// ===== ANODE/CATHODE LABELS (3D Text via sprites) =====
+function makeTextSprite(text, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 52px Segoe UI, sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(3, 0.75, 1);
+  return sprite;
+}
+
+const labelAnode = makeTextSprite('Anode (−) — Zn', '#aaaacc');
+labelAnode.position.set(-3.2, 4.4, 1.5);
+scene.add(labelAnode);
+
+const labelCathode = makeTextSprite('Cathode (+) — Cu', '#ffaa66');
+labelCathode.position.set(3.2, 4.4, 1.5);
+scene.add(labelCathode);
+
+const labelBridge = makeTextSprite('Pont salin (KCl / KNO₃)', '#cccc88');
+labelBridge.position.set(0, 5.2, 1.2);
+scene.add(labelBridge);
+
+const labelElectrons = makeTextSprite('e⁻ →', '#ffdd00');
+labelElectrons.position.set(0, 6.5, 0.5);
+scene.add(labelElectrons);
+
+// ===== ANIMATION LOOP =====
+let lastTime = 0;
+
+function animate(time) {
+  requestAnimationFrame(animate);
+  const dt = (time - lastTime) / 1000;
+  lastTime = time;
+
+  // === SIMULATION STEP ===
+  if (state.running && !state.equilibrium && dt < 1) {
+    const simDt = dt * SIM_SPEED;
+    const dConc = (state.current * simDt) / (n_e * F * state.volume);
+
+    state.znConc += dConc;
+    state.cuConc -= dConc;
+    state.elapsedTime += simDt;
+
+    const dMassZn = (M_Zn * state.current * simDt) / (n_e * F);
+    const dMassCu = (M_Cu * state.current * simDt) / (n_e * F);
+    state.deltaMassZn += dMassZn;
+    state.deltaMassCu += dMassCu;
+
+    if (state.cuConc <= 0.001 || calcEMF(state.znConc, state.cuConc) <= 0.001) {
+      state.cuConc = Math.max(state.cuConc, 0.001);
+      state.running = false;
+      state.equilibrium = true;
+      btnStart.disabled = true;
+      btnStop.disabled = true;
+      statusBar.textContent = 'Équilibre atteint — E_pile ≈ 0 V';
+      statusBar.className = 'status-bar status-equilibrium';
+    }
+
+    updateDataDisplay();
+  }
+
+  // === VISUAL UPDATES ===
+  // Electrode sizes
+  const znFrac = Math.max(0.1, 1 - state.deltaMassZn / (M_Zn * 5));
+  const cuFrac = Math.min(2.0, 1 + state.deltaMassCu / (M_Cu * 5));
+  znElectrode.scale.x = znFrac;
+  znElectrode.scale.z = znFrac;
+  cuElectrode.scale.x = cuFrac;
+  cuElectrode.scale.z = cuFrac;
+
+  // Liquid colors (Cu²⁺ fades as concentration drops)
+  const cuIntensity = Math.min(1, state.cuConc / state.cuConc0);
+  beakerCu.liquidMat.color.setRGB(0.1 * cuIntensity, 0.42 * cuIntensity, 0.8 * cuIntensity);
+  beakerCu.liquidMat.opacity = 0.25 + 0.35 * cuIntensity;
+
+  // Zn solution becomes slightly more opaque as Zn2+ accumulates
+  const znIntensity = Math.min(1, state.znConc / 3.0);
+  beakerZn.liquidMat.opacity = 0.2 + 0.15 * znIntensity;
+
+  // Electron particles animation
+  const speed = state.running ? 0.4 : 0;
+  electrons.forEach(e => {
+    e.userData.t = (e.userData.t + speed * dt) % 1;
+    const pos = wirePath.getPointAt(e.userData.t);
+    e.position.copy(pos);
+    e.visible = state.running || state.elapsedTime > 0;
+  });
+
+  // Ion animation in bridge
+  const ionSpeed = state.running ? 0.25 : 0;
+  anions.forEach(a => {
+    a.userData.t = (a.userData.t - ionSpeed * dt + 1) % 1; // toward Zn (t=0 is Zn side)
+    const pos = bridgePath.getPointAt(a.userData.t);
+    a.position.x = pos.x;
+    a.position.y = pos.y;
+    a.visible = state.running || state.elapsedTime > 0;
+  });
+  cations.forEach(c => {
+    c.userData.t = (c.userData.t + ionSpeed * dt) % 1; // toward Cu (t=1 is Cu side)
+    const pos = bridgePath.getPointAt(c.userData.t);
+    c.position.x = pos.x;
+    c.position.y = pos.y;
+    c.visible = state.running || state.elapsedTime > 0;
+  });
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// ===== RESIZE =====
+window.addEventListener('resize', () => {
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+// ===== INIT =====
+updateSliderDisplays();
+updateDataDisplay();
+animate(0);
+</script>
+</body>
+</html>
